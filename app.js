@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'salework_return_bins_v10';
+const STORAGE_KEY = 'salework_return_bins_v11';
 
 const DEFAULT_STATE = {
   anchorDate: '2026-12-21',
@@ -114,20 +114,26 @@ function addWorkingDays(dateObj, deltaWorkDays) {
   return d;
 }
 
-function getRecommendedBinWithAnchor(dateObj, anchorStr) {
+function getCycleInfo(dateObj, anchorStr = state.anchorDate) {
   if (dateObj.getDay() === 0) {
-    return { isSunday: true, bin: null, isFirstDayOfBin: false };
+    return { isSunday: true, bin: null, isFirstDayOfBin: false, cycleKey: null };
   }
   const anchor = parseISODate(anchorStr);
   const diff = getWorkingDaysBetween(anchor, dateObj);
   const mod = ((diff % 8) + 8) % 8;
   const binNum = Math.floor(mod / 2) + 1;
   const isFirstDayOfBin = (mod % 2) === 0;
-  return { isSunday: false, bin: String(binNum), isFirstDayOfBin };
+  const cycleStartDate = addWorkingDays(dateObj, isFirstDayOfBin ? 0 : -1);
+  const cycleKey = `${binNum}_${toISODate(cycleStartDate)}`;
+  return { isSunday: false, bin: String(binNum), isFirstDayOfBin, cycleKey };
+}
+
+function getRecommendedBinWithAnchor(dateObj, anchorStr) {
+  return getCycleInfo(dateObj, anchorStr);
 }
 
 function getRecommendedBin(dateObj) {
-  return getRecommendedBinWithAnchor(dateObj, state.anchorDate);
+  return getCycleInfo(dateObj, state.anchorDate);
 }
 
 function computeAnchorFromSelection(targetDateObj, binNum, cycleDayOffset) {
@@ -205,13 +211,31 @@ function renderTodayBanner() {
     const dayLabel = rec.isFirstDayOfBin ? 'Ngày 1/2' : 'Ngày 2/2';
     recEl.textContent = `Hôm nay → THÙNG ${rec.bin} (${dayLabel})`;
     detailEl.textContent = rec.isFirstDayOfBin
-      ? (binCount > 0
-        ? `Đầu chu kỳ Thùng ${rec.bin} (đang có ${binCount} mã cũ → nên Clear trước khi nạp).`
-        : `Đầu chu kỳ Thùng ${rec.bin} (thùng đang trống).`)
-      : `Ngày thứ 2 của Thùng ${rec.bin} (hiện có ${binCount} mã đơn).`;
+      ? (hasOldCycleItems(rec.bin)
+        ? `Đầu chu kỳ mới Thùng ${rec.bin} (tồn ${binCount} mã từ chu kỳ cũ → sẽ hỏi Clear khi nạp).`
+        : `Đầu chu kỳ Thùng ${rec.bin} (hiện có ${binCount} mã).`)
+      : `Ngày thứ 2 của Thùng ${rec.bin} (hiện có ${binCount} mã đơn, cộng dồn không Clear).`;
     targetSelect.value = rec.bin;
   }
   updateAssignHint();
+}
+
+function getCurrentBinCycleKey(binKey) {
+  const rec = getRecommendedBin(new Date());
+  if (!rec.isSunday && rec.bin === binKey) {
+    return rec.cycleKey;
+  }
+  return null;
+}
+
+function hasOldCycleItems(binKey) {
+  const items = state.bins[binKey] || [];
+  if (items.length === 0) return false;
+  const curCycleKey = getCurrentBinCycleKey(binKey);
+  if (!curCycleKey) {
+    return false;
+  }
+  return items.some(it => it.cycleKey && it.cycleKey !== curCycleKey);
 }
 
 function updateAssignHint() {
@@ -219,11 +243,15 @@ function updateAssignHint() {
   const hint = document.getElementById('assignHint');
   if (val === '0') {
     hint.innerHTML = '<b>Thùng 0 (Để Huy tự xử lý)</b>: Cộng thêm mã mới, không xóa thùng khác, không vào hàng chết.';
+    return;
+  }
+  const curCount = (state.bins[val] || []).length;
+  if (curCount === 0) {
+    hint.innerHTML = `Thùng ${val} đang trống. Nạp thẳng mã mới vào.`;
+  } else if (hasOldCycleItems(val)) {
+    hint.innerHTML = `Thùng ${val} có <b>${curCount} mã từ chu kỳ trước (đã xoay tua)</b>. Sẽ hỏi xác nhận Clear sang Thùng hàng chết trước khi nạp mới.`;
   } else {
-    const curCount = (state.bins[val] || []).length;
-    hint.innerHTML = curCount > 0
-      ? `Thùng ${val} đang có <b>${curCount} mã</b>. Sẽ hỏi xác nhận Clear sang Thùng hàng chết.`
-      : `Thùng ${val} đang trống. Nạp thẳng mã mới vào.`;
+    hint.innerHTML = `Thùng ${val} đang có <b>${curCount} mã cùng chu kỳ hiện tại</b>. Phiếu mới sẽ được <b>cộng dồn thẳng</b>, không bị Clear.`;
   }
 }
 document.getElementById('targetBinSelect').addEventListener('change', updateAssignHint);
@@ -324,10 +352,12 @@ function transferAllBetweenBins() {
         moveBinToDead(toKey);
       }
       const nowStr = new Date().toLocaleString('vi-VN');
+      const targetCycleKey = getCurrentBinCycleKey(toKey);
       const movedTickets = new Set();
       sourceItems.forEach(it => {
         state.bins[toKey].push({
           ...it,
+          cycleKey: targetCycleKey || it.cycleKey || null,
           movedFrom: fromKey,
           movedAt: nowStr
         });
@@ -586,17 +616,17 @@ function handleAssignParsed() {
     return;
   }
   const targetBin = document.getElementById('targetBinSelect').value;
-  const existingItems = state.bins[targetBin] || [];
 
   if (targetBin === '0') {
     commitAssign(targetBin, false);
     return;
   }
 
-  if (existingItems.length > 0) {
+  if (hasOldCycleItems(targetBin)) {
+    const existingItems = state.bins[targetBin] || [];
     openModal(
-      `⚠️ Clear Thùng ${targetBin}?`,
-      `Thùng ${targetBin} đang có <b>${existingItems.length} mã đơn</b>. Đồng ý chuyển sang <b>Thùng hàng chết</b> rồi nạp ${pendingParsed.length} phiếu mới vào?`,
+      `⚠️ Thùng ${targetBin} đã xoay tua chu kỳ mới`,
+      `Thùng ${targetBin} đang còn <b>${existingItems.length} mã đơn từ chu kỳ trước</b>. Đồng ý chuyển sang <b>Thùng hàng chết</b> rồi nạp ${pendingParsed.length} phiếu mới vào?`,
       () => {
         closeModal();
         commitAssign(targetBin, true);
@@ -609,6 +639,8 @@ function handleAssignParsed() {
 
 function commitAssign(targetBin, shouldClearFirst) {
   const nowStr = new Date().toLocaleString('vi-VN');
+  const activeCycleKey = getCurrentBinCycleKey(targetBin);
+
   if (shouldClearFirst && targetBin !== '0') moveBinToDead(targetBin);
 
   let addedOrders = 0;
@@ -622,6 +654,7 @@ function commitAssign(targetBin, shouldClearFirst) {
       items: t.items || [],
       orders: t.orders,
       currentLocation: targetBin,
+      cycleKey: activeCycleKey,
       addedAt: nowStr
     };
     t.orders.forEach(code => {
@@ -632,6 +665,7 @@ function commitAssign(targetBin, shouldClearFirst) {
         date: t.date,
         isoDate: t.isoDate,
         time: t.time,
+        cycleKey: activeCycleKey,
         addedAt: nowStr
       });
       addedOrders++;
