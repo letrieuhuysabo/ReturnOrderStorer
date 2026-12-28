@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Quản Lý Hàng Hoàn - Picker Workstation</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="top-header">
+      <div class="brand-left">
+        <div class="brand-icon">▣</div>
+        <div>
+          <div class="brand-title-row">
+            <h1 class="brand-title">PICKER RETURN WORKSTATION</h1>
+            <span class="station-pill">SALEWORK 4-BIN</span>
+          </div>
+          <div class="brand-sub">Quản lý hàng hoàn • Lọc cứng: Nhập hàng hoàn + "nhập hàng trả về cho" + picker</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn btn-outline btn-sm" onclick="scrollToSection('settingsCard')">⚙️ Cài Đặt Thùng</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="focusPasteZone()">📋 Dán Phiếu Mới</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="resetAllData()">🗑️ Xóa Dữ Liệu</button>
+      </div>
+    </header>
+
+    <!-- Sub-bar: Today schedule -->
+    <section class="sub-bar">
+      <div class="today-info">
+        <span class="today-highlight" id="todayRecommendation">Hôm nay: ...</span>
+        <span class="today-desc" id="todayDetail"></span>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" onclick="scrollToSection('settingsCard')">⚙️ Đổi thùng hôm nay</button>
+    </section>
+
+    <!-- SEARCH -->
+    <section class="card search-card">
+      <div class="section-header">
+        <h2>🔍 Tra cứu Mã đơn / Mã phiếu / Ngày</h2>
+        <span class="badge badge-green" id="searchCountBadge">Sẵn sàng</span>
+      </div>
+
+      <div class="search-input-wrap">
+        <input
+          type="search"
+          id="searchQuery"
+          placeholder="Nhập mã đơn hàng hoặc mã phiếu..."
+          autocomplete="off"
+          oninput="toggleClearBtn(); runSearch();"
+        />
+        <button type="button" class="btn-clear-input" id="clearInputBtn" onclick="clearSearchText()" aria-label="Xóa từ khóa">×</button>
+      </div>
+
+      <div class="search-toolbar">
+        <button type="button" class="btn btn-primary btn-sm" onclick="pasteToSearch()">📋 Dán tìm nhanh</button>
+        <input type="date" id="searchDate" onclick="openDatePicker(this)" onchange="runSearch()" />
+        <button type="button" class="btn btn-outline btn-sm" onclick="clearSearch()">Xóa lọc</button>
+      </div>
+
+      <div class="quick-date-row">
+        <button type="button" class="quick-chip" onclick="setQuickSearchDate(0)">Hôm nay</button>
+        <button type="button" class="quick-chip" onclick="setQuickSearchDate(-1)">Hôm qua</button>
+        <button type="button" class="quick-chip" onclick="setQuickSearchDate(-2)">2 ngày trước</button>
+      </div>
+
+      <div class="result-box" id="searchResults">
+        <div class="empty">Nhập mã đơn, mã phiếu hoặc chọn ngày để tra cứu...</div>
+      </div>
+    </section>
+
+    <!-- ZONE 1: THÙNG 1 - 4 -->
+    <section class="section-block zone-14">
+      <div class="section-header">
+        <h2>📦 Khu vực Thùng 1 – 4 (Xoay vòng 2 ngày/thùng, bỏ CN)</h2>
+        <span class="badge badge-green" id="zone14Summary">0 đơn</span>
+      </div>
+      <div class="grid-4" id="bins14Container"></div>
+    </section>
+
+    <!-- ZONE 2: THÙNG 0 -->
+    <section class="section-block zone-0">
+      <div class="section-header">
+        <div>
+          <h2>🛠️ Khu vực Thùng 0 (Để Huy tự xử lý)</h2>
+          <div class="bin-meta">Lưu riêng, không làm mất mã thùng khác và không đẩy vào Thùng hàng chết.</div>
+        </div>
+        <div class="header-actions">
+          <span class="badge badge-teal" id="zone0Summary">0 đơn • 0 phiếu</span>
+          <button type="button" class="btn btn-outline btn-sm" id="clearBin0Btn" onclick="manualClearBin('0')">Clear → Hàng chết</button>
+        </div>
+      </div>
+      <div id="bin0Container"></div>
+    </section>
+
+    <!-- ZONE 3: THÙNG HÀNG CHẾT -->
+    <section class="section-block zone-dead">
+      <div class="section-header">
+        <div>
+          <h2 class="danger-title">☠️ Khu vực Thùng hàng chết (Đã clear)</h2>
+          <div class="bin-meta">Các mã đơn cũ được chuyển sang đây khi Clear thùng.</div>
+        </div>
+        <div class="header-actions">
+          <span class="badge badge-red" id="zoneDeadSummary">0 đơn • 0 phiếu</span>
+          <button type="button" class="btn btn-danger btn-sm" id="emptyDeadBtn" onclick="emptyDeadBin()">Dọn trống</button>
+        </div>
+      </div>
+      <div id="binDeadContainer"></div>
+    </section>
+
+    <!-- SETTINGS & BIN TRANSFER / CLEAR -->
+    <section class="card settings-card" id="settingsCard">
+      <div class="section-header">
+        <h2>⚙️ Cài đặt lịch xoay vòng & Thao tác thùng</h2>
+        <span class="badge badge-green">Tự động lưu</span>
+      </div>
+
+      <div class="grid-2">
+        <!-- Left: Set Today's Bin & Auto-advance future days -->
+        <div class="setting-box">
+          <h3 class="setting-title">🗓️ Thiết lập hôm nay là của Thùng nào</h3>
+          <div class="bin-meta setting-desc">
+            Chọn thùng cho ngày áp dụng (mặc định là hôm nay). Các ngày làm việc kế tiếp (bỏ CN) sẽ tự động chạy theo vòng 2 ngày/thùng.
+          </div>
+
+          <div class="setup-fields-grid">
+            <div class="field-group">
+              <label class="field-label" for="setupTargetDate">Ngày áp dụng</label>
+              <input type="date" id="setupTargetDate" onclick="openDatePicker(this)" onchange="updateUpcomingPreview()" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="setupTodayBin">Thuộc Thùng</label>
+              <select id="setupTodayBin" onchange="updateUpcomingPreview()">
+                <option value="1">Thùng 1</option>
+                <option value="2">Thùng 2</option>
+                <option value="3">Thùng 3</option>
+                <option value="4">Thùng 4</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="setupCycleDay">Ngày trong chu kỳ</label>
+              <select id="setupCycleDay" onchange="updateUpcomingPreview()">
+                <option value="0">Ngày 1/2 (Đầu chu kỳ)</option>
+                <option value="1">Ngày 2/2 (Ngày thứ 2)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <button type="button" class="btn btn-primary btn-sm" onclick="applyTodayBinSetup()">💾 Áp dụng & Tự động tính các ngày sau</button>
+          </div>
+
+          <div class="schedule-preview" id="upcomingSchedulePreview"></div>
+        </div>
+
+        <!-- Right: Move All Items Between Bins & Clear Specific Bin -->
+        <div class="setting-box">
+          <h3 class="setting-title">🔀 Chuyển tất cả hàng sang thùng khác</h3>
+          <div class="bin-meta setting-desc">
+            Chuyển toàn bộ đơn/phiếu từ một thùng sang thùng đích, hoặc clear nhanh một thùng bất kỳ.
+          </div>
+
+          <div class="transfer-fields-grid">
+            <div class="field-group">
+              <label class="field-label" for="transferFromBin">Từ thùng</label>
+              <select id="transferFromBin">
+                <option value="0">Thùng 0 (Tự xử lý)</option>
+                <option value="1">Thùng 1</option>
+                <option value="2">Thùng 2</option>
+                <option value="3">Thùng 3</option>
+                <option value="4">Thùng 4</option>
+                <option value="dead">Thùng hàng chết</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="transferToBin">Sang thùng</label>
+              <select id="transferToBin">
+                <option value="1">Thùng 1</option>
+                <option value="2">Thùng 2</option>
+                <option value="3">Thùng 3</option>
+                <option value="4">Thùng 4</option>
+                <option value="0">Thùng 0 (Tự xử lý)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="transferMode">Cách xử lý thùng đích</label>
+              <select id="transferMode">
+                <option value="merge">Cộng dồn vào thùng đích</option>
+                <option value="replace">Clear đích → Hàng chết rồi chuyển</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <button type="button" class="btn btn-teal btn-sm" onclick="transferAllBetweenBins()">↪️ Chuyển tất cả hàng</button>
+          </div>
+
+          <div class="clear-single-bar">
+            <select id="quickClearSelect" aria-label="Chọn thùng cần clear">
+              <option value="1">Clear Thùng 1</option>
+              <option value="2">Clear Thùng 2</option>
+              <option value="3">Clear Thùng 3</option>
+              <option value="4">Clear Thùng 4</option>
+              <option value="0">Clear Thùng 0</option>
+            </select>
+            <button type="button" class="btn btn-outline btn-sm" onclick="clearSelectedBinFromDropdown()">🧹 Clear thùng này</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PASTE SALEWORK -->
+    <section class="card paste-card">
+      <div class="section-header">
+        <h2>📋 Dán dữ liệu Salework (Ctrl + A → Ctrl + C → Ctrl + V)</h2>
+        <span class="badge badge-green">Tự phân tích mỗi lần dán</span>
+      </div>
+
+      <div class="paste-zone" id="pasteZone">
+        <input
+          type="text"
+          class="paste-hidden-input"
+          id="pasteCapture"
+          aria-label="Vùng dán dữ liệu Salework"
+          onpaste="handleInstantPaste(event)"
+          oninput="this.value=''"
+        />
+        <div class="paste-prompt">Chạm / Click vào đây rồi bấm Ctrl + V để tự động phân tích</div>
+        <div class="paste-status" id="pasteStatus">Chưa có lần dán nào trong phiên này</div>
+      </div>
+
+      <div class="paste-footer">
+        <span class="bin-meta" id="todayDateSub"></span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="clearParsedState()">Reset phân tích</button>
+      </div>
+
+      <div class="preview-box" id="previewBox">
+        <div class="preview-header">
+          <strong id="previewSummary">Tìm thấy 0 phiếu mới hợp lệ</strong>
+          <span class="badge badge-yellow" id="previewSkipped">Bỏ qua 0 phiếu đã có</span>
+        </div>
+
+        <div class="table-scroll" id="previewTableWrap"></div>
+
+        <div class="assign-box">
+          <label class="field-label" for="targetBinSelect">Chọn thùng muốn nạp phiếu mới vào:</label>
+          <div class="assign-row">
+            <select id="targetBinSelect">
+              <option value="1">Thùng 1</option>
+              <option value="2">Thùng 2</option>
+              <option value="3">Thùng 3</option>
+              <option value="4">Thùng 4</option>
+              <option value="0">Thùng 0 (Để Huy tự xử lý)</option>
+            </select>
+            <button type="button" class="btn btn-success" onclick="handleAssignParsed()">✅ Nạp vào thùng</button>
+          </div>
+          <div class="bin-meta assign-hint" id="assignHint"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal">
+      <h3 id="modalTitle">⚠️ Xác nhận thao tác</h3>
+      <p id="modalBody" class="modal-body"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy</button>
+        <button type="button" class="btn btn-warning" id="modalConfirmBtn">Đồng ý</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
