@@ -10,6 +10,7 @@ let state = loadState();
 let pendingParsed = [];
 let pasteCount = 0;
 
+
 function openDatePicker(inputEl) {
   if (typeof inputEl.showPicker === 'function') {
     try { inputEl.showPicker(); } catch {}
