@@ -737,11 +737,11 @@ th {
   .top-header { order: 0; padding: 12px; }
   .sub-bar { order: 1; padding: 10px 12px; }
   .search-card { order: 2; }
-  .zone-14 { order: 3; }
-  .zone-0 { order: 4; }
-  .zone-dead { order: 5; }
-  .settings-card { order: 6; }
-  .paste-card { order: 7; }
+  .paste-card { order: 3; }
+  .zone-14 { order: 4; }
+  .zone-0 { order: 5; }
+  .zone-dead { order: 6; }
+  .settings-card { order: 7; }
 
   .grid-2 { grid-template-columns: 1fr; }
   .grid-4 { grid-template-columns: repeat(2, 1fr); gap: 10px; }
