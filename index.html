@@ -36,7 +36,7 @@
       <button type="button" class="btn btn-outline btn-sm" onclick="scrollToSection('settingsCard')">⚙️ Đổi thùng hôm nay</button>
     </section>
 
-    <!-- SEARCH -->
+    <!-- 1. SEARCH -->
     <section class="card search-card">
       <div class="section-header">
         <h2>🔍 Tra cứu Mã đơn / Mã phiếu / Ngày</h2>
@@ -68,6 +68,56 @@
 
       <div class="result-box" id="searchResults">
         <div class="empty">Nhập mã đơn, mã phiếu hoặc chọn ngày để tra cứu...</div>
+      </div>
+    </section>
+
+    <!-- 2. PASTE SALEWORK (Ngay dưới phần Tìm kiếm) -->
+    <section class="card paste-card">
+      <div class="section-header">
+        <h2>📋 Dán dữ liệu Salework (Ctrl + A → Ctrl + C → Ctrl + V)</h2>
+        <span class="badge badge-green">Tự phân tích mỗi lần dán</span>
+      </div>
+
+      <div class="paste-zone" id="pasteZone">
+        <input
+          type="text"
+          class="paste-hidden-input"
+          id="pasteCapture"
+          aria-label="Vùng dán dữ liệu Salework"
+          onpaste="handleInstantPaste(event)"
+          oninput="this.value=''"
+        />
+        <div class="paste-prompt">Chạm / Click vào đây rồi bấm Ctrl + V để tự động phân tích</div>
+        <div class="paste-status" id="pasteStatus">Chưa có lần dán nào trong phiên này</div>
+      </div>
+
+      <div class="paste-footer">
+        <span class="bin-meta" id="todayDateSub"></span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="clearParsedState()">Reset phân tích</button>
+      </div>
+
+      <div class="preview-box" id="previewBox">
+        <div class="preview-header">
+          <strong id="previewSummary">Tìm thấy 0 phiếu mới hợp lệ</strong>
+          <span class="badge badge-yellow" id="previewSkipped">Bỏ qua 0 phiếu đã có</span>
+        </div>
+
+        <div class="table-scroll" id="previewTableWrap"></div>
+
+        <div class="assign-box">
+          <label class="field-label" for="targetBinSelect">Chọn thùng muốn nạp phiếu mới vào:</label>
+          <div class="assign-row">
+            <select id="targetBinSelect">
+              <option value="1">Thùng 1</option>
+              <option value="2">Thùng 2</option>
+              <option value="3">Thùng 3</option>
+              <option value="4">Thùng 4</option>
+              <option value="0">Thùng 0 (Để Huy tự xử lý)</option>
+            </select>
+            <button type="button" class="btn btn-success" onclick="handleAssignParsed()">✅ Nạp vào thùng</button>
+          </div>
+          <div class="bin-meta assign-hint" id="assignHint"></div>
+        </div>
       </div>
     </section>
 
@@ -207,56 +257,6 @@
             </select>
             <button type="button" class="btn btn-outline btn-sm" onclick="clearSelectedBinFromDropdown()">🧹 Clear thùng này</button>
           </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- PASTE SALEWORK -->
-    <section class="card paste-card">
-      <div class="section-header">
-        <h2>📋 Dán dữ liệu Salework (Ctrl + A → Ctrl + C → Ctrl + V)</h2>
-        <span class="badge badge-green">Tự phân tích mỗi lần dán</span>
-      </div>
-
-      <div class="paste-zone" id="pasteZone">
-        <input
-          type="text"
-          class="paste-hidden-input"
-          id="pasteCapture"
-          aria-label="Vùng dán dữ liệu Salework"
-          onpaste="handleInstantPaste(event)"
-          oninput="this.value=''"
-        />
-        <div class="paste-prompt">Chạm / Click vào đây rồi bấm Ctrl + V để tự động phân tích</div>
-        <div class="paste-status" id="pasteStatus">Chưa có lần dán nào trong phiên này</div>
-      </div>
-
-      <div class="paste-footer">
-        <span class="bin-meta" id="todayDateSub"></span>
-        <button type="button" class="btn btn-outline btn-sm" onclick="clearParsedState()">Reset phân tích</button>
-      </div>
-
-      <div class="preview-box" id="previewBox">
-        <div class="preview-header">
-          <strong id="previewSummary">Tìm thấy 0 phiếu mới hợp lệ</strong>
-          <span class="badge badge-yellow" id="previewSkipped">Bỏ qua 0 phiếu đã có</span>
-        </div>
-
-        <div class="table-scroll" id="previewTableWrap"></div>
-
-        <div class="assign-box">
-          <label class="field-label" for="targetBinSelect">Chọn thùng muốn nạp phiếu mới vào:</label>
-          <div class="assign-row">
-            <select id="targetBinSelect">
-              <option value="1">Thùng 1</option>
-              <option value="2">Thùng 2</option>
-              <option value="3">Thùng 3</option>
-              <option value="4">Thùng 4</option>
-              <option value="0">Thùng 0 (Để Huy tự xử lý)</option>
-            </select>
-            <button type="button" class="btn btn-success" onclick="handleAssignParsed()">✅ Nạp vào thùng</button>
-          </div>
-          <div class="bin-meta assign-hint" id="assignHint"></div>
         </div>
       </div>
     </section>
